@@ -267,6 +267,11 @@
 
     renderSavedAccountBox();
     loadSession();
+    if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/Ahmed-2/sw.js").catch(() => {});
+  });
+}
   </script>
 </body>
 </html>

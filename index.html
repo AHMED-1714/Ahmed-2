@@ -10,21 +10,49 @@
     .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
     input, select, button { padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; margin: 4px 0; }
     button { cursor: pointer; background: #2563eb; border: none; font-weight: 600; }
+    button.secondary { background: #334155; }
     button.approve { background: #16a34a; }
     button.reject { background: #dc2626; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px; border-bottom: 1px solid #334155; }
     .badge { padding: 3px 8px; border-radius: 999px; font-size: 12px; text-transform: uppercase; background: #334155; }
+    .saved-box { background: #0f172a; border: 1px dashed #475569; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
   </style>
 </head>
 <body>
   <h2>CareEase Clinic (Live Approvals)</h2>
 
   <div class="card" id="authCard">
-    <h3>Login / Sign Up</h3>
-    <input id="email" type="email" placeholder="Email" />
-    <input id="password" type="password" placeholder="Password" />
-    <button onclick="signIn()">Login</button>
-    <button onclick="signUp()">Sign Up (Patient)</button>
+    <div id="savedAccountBox" class="saved-box" style="display:none;">
+      <div>Saved on this device: <strong id="savedEmailText"></strong></div>
+      <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
+        <button onclick="resumeSavedAccount()">Resume Saved Account</button>
+        <button class="secondary" onclick="clearSavedAccount()">Remove Saved</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button id="tabLoginBtn" onclick="switchAuthTab('login')">Login</button>
+      <button id="tabSignupBtn" class="secondary" onclick="switchAuthTab('signup')">Create Account</button>
+    </div>
+
+    <!-- LOGIN VIEW -->
+    <div id="loginView">
+      <h3>Login</h3>
+      <input id="loginEmail" type="email" placeholder="Email" autocomplete="email" />
+      <input id="loginPassword" type="password" placeholder="Password" autocomplete="current-password" />
+      <button onclick="signIn()">Login</button>
+    </div>
+
+    <!-- CREATE ACCOUNT VIEW -->
+    <div id="signupView" style="display:none;">
+      <h3>Create Account (Patient)</h3>
+      <input id="signupName" type="text" placeholder="Full Name" />
+      <input id="signupEmail" type="email" placeholder="Email" autocomplete="email" />
+      <input id="signupPassword" type="password" placeholder="Password (min 6 chars)" autocomplete="new-password" />
+      <button onclick="signUp()">Create Account & Send Confirmation</button>
+    </div>
+
     <p id="authMsg"></p>
   </div>
 
@@ -33,7 +61,7 @@
       <div>
         <strong id="userEmail"></strong> — Role: <span id="userRole" class="badge">patient</span>
       </div>
-      <button onclick="signOut()">Logout</button>
+      <button class="secondary" onclick="signOut()">Logout</button>
     </div>
 
     <div id="patientBox" style="margin-top:16px;">
@@ -61,28 +89,101 @@
   <script>
     const SUPABASE_URL = "https://unkisjpxynbukesdrobm.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_gyIlRytuXzvaG-ZLCPveRA_fjyko0Va";
+    const REDIRECT_URL = "https://ahmed-1714.github.io/Ahmed-2/";
+    const SAVED_KEY = "careease_saved_account_v1";
+
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     let currentUser = null;
     let currentRole = "patient";
 
+    function switchAuthTab(mode) {
+      const isLogin = mode === "login";
+      document.getElementById("loginView").style.display = isLogin ? "block" : "none";
+      document.getElementById("signupView").style.display = isLogin ? "none" : "block";
+      document.getElementById("tabLoginBtn").className = isLogin ? "" : "secondary";
+      document.getElementById("tabSignupBtn").className = isLogin ? "secondary" : "";
+      document.getElementById("authMsg").textContent = "";
+    }
+
+    function saveDeviceAccount(email, fullName = "") {
+      localStorage.setItem(SAVED_KEY, JSON.stringify({ email, fullName, savedAt: Date.now() }));
+      renderSavedAccountBox();
+    }
+
+    function clearSavedAccount() {
+      localStorage.removeItem(SAVED_KEY);
+      renderSavedAccountBox();
+    }
+
+    function renderSavedAccountBox() {
+      const raw = localStorage.getItem(SAVED_KEY);
+      const box = document.getElementById("savedAccountBox");
+      if (!raw) return (box.style.display = "none");
+      try {
+        const acc = JSON.parse(raw);
+        if (!acc?.email) return (box.style.display = "none");
+        document.getElementById("savedEmailText").textContent = acc.fullName ? `${acc.fullName} (${acc.email})` : acc.email;
+        box.style.display = "block";
+      } catch {
+        box.style.display = "none";
+      }
+    }
+
+    async function resumeSavedAccount() {
+      const raw = localStorage.getItem(SAVED_KEY);
+      if (!raw) return;
+      const acc = JSON.parse(raw);
+
+      // Agar browser mein abhi bhi valid Supabase session hai toh direct andar le jaye
+      const { data: sess } = await sb.auth.getSession();
+      if (sess?.session?.user?.email?.toLowerCase() === acc.email.toLowerCase()) {
+        await loadSession();
+        return;
+      }
+
+      // Warna Login tab par email fill kar de taake password dal kar turant login ho
+      switchAuthTab("login");
+      document.getElementById("loginEmail").value = acc.email;
+      document.getElementById("loginPassword").focus();
+      document.getElementById("authMsg").textContent = `Saved account loaded (${acc.email}). Enter password to resume.`;
+    }
+
     async function signIn() {
-      const email = document.getElementById("email").value.trim();
-      const password = document.getElementById("password").value;
-      const { error } = await sb.auth.signInWithPassword({ email, password });
-      document.getElementById("authMsg").textContent = error ? error.message : "Logged in.";
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = document.getElementById("loginPassword").value;
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) return (document.getElementById("authMsg").textContent = error.message);
+
+      saveDeviceAccount(data.user.email, data.user.user_metadata?.full_name || "");
       await loadSession();
     }
 
     async function signUp() {
-      const email = document.getElementById("email").value.trim();
-      const password = document.getElementById("password").value;
-      const { data, error } = await sb.auth.signUp({ email, password });
+      const fullName = document.getElementById("signupName").value.trim();
+      const email = document.getElementById("signupEmail").value.trim();
+      const password = document.getElementById("signupPassword").value;
+
+      const { data, error } = await sb.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: REDIRECT_URL,
+          data: { full_name: fullName }
+        }
+      });
+
       if (error) return (document.getElementById("authMsg").textContent = error.message);
-      if (data.user) {
-        await sb.from("profiles").upsert({ id: data.user.id, role: "patient" });
+
+      saveDeviceAccount(email, fullName);
+
+      if (data.session && data.user) {
+        await sb.from("profiles").upsert({ id: data.user.id, role: "patient", full_name: fullName });
+        await loadSession();
+      } else {
+        document.getElementById("authMsg").textContent =
+          "Account created & saved on this device. Email confirmation link check karein, phir Login > Resume Saved Account dabayein.";
       }
-      document.getElementById("authMsg").textContent = "Account created. Check email if confirmation is enabled, then login.";
     }
 
     async function signOut() {
@@ -93,16 +194,25 @@
     async function loadSession() {
       const { data } = await sb.auth.getUser();
       currentUser = data.user;
-      if (!currentUser) return;
+      if (!currentUser) {
+        renderSavedAccountBox();
+        return;
+      }
+
+      saveDeviceAccount(currentUser.email, currentUser.user_metadata?.full_name || "");
 
       document.getElementById("authCard").style.display = "none";
       document.getElementById("appCard").style.display = "block";
       document.getElementById("userEmail").textContent = currentUser.email;
 
-      const { data: prof } = await sb.from("profiles").select("role").eq("id", currentUser.id).single();
+      const { data: prof } = await sb.from("profiles").select("role, full_name").eq("id", currentUser.id).single();
       currentRole = prof?.role === "doctor" ? "doctor" : "patient";
       document.getElementById("userRole").textContent = currentRole;
       document.getElementById("listTitle").textContent = currentRole === "doctor" ? "Doctor Approval Queue" : "My Bookings";
+
+      if (prof?.full_name && !document.getElementById("pName").value) {
+        document.getElementById("pName").value = prof.full_name;
+      }
 
       await loadBookings();
     }
@@ -153,6 +263,7 @@
       `).join("");
     }
 
+    renderSavedAccountBox();
     loadSession();
   </script>
 </body>

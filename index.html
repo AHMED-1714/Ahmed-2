@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<!--
+  CareEase Clinic — Single-File Prototype
+  Credits:
+    - UI / Flow Concept: User Prompt & Iteration
+    - Prototype & Logic Engineering: Gemini (AI Collaborator)
+    - Stack: Zero-dependency HTML/CSS/JS (System Font Stack for fast load)
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CareEase Clinic</title>
+  <style>
+    :root {
+      --surface: #f7faf9;
+      --card: #ffffff;
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-soft: #ccfbf1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --success: #16a34a;
+      --success-soft: #dcfce7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b1115;
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 16px 12px;
+      min-height: 100vh;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 415px;
+      background: var(--surface);
+      border-radius: 28px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      min-height: 760px;
+    }
+
+    .header {
+      background: linear-gradient(135deg, var(--primary), #0d9488);
+      color: #fff;
+      padding: 16px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .clinic-name { font-size: 17px; font-weight: 700; }
+    .clinic-sub { font-size: 12px; opacity: 0.92; margin-top: 2px; }
+    .call-pill {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+      padding: 7px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .content { padding: 16px; flex: 1; overflow-y: auto; contain: layout style; }
+
+    .reminder-banner {
+      display: none;
+      background: #103b3d;
+      color: #fff;
+      padding: 13px 15px;
+      border-radius: 18px;
+      margin-bottom: 14px;
+    }
+    .reminder-banner.show { display: block; }
+    .reminder-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 14px; }
+    .dismiss-btn {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .reminder-sub { font-size: 12px; opacity: 0.9; margin-top: 4px; }
+
+    .page-title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+    .page-sub { font-size: 13px; color: var(--muted); margin-top: 3px; margin-bottom: 12px; }
+    .section-label { font-size: 13px; font-weight: 700; margin: 14px 0 8px; }
+
+    .date-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+    .date-row::-webkit-scrollbar { display: none; }
+    .date-chip {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 9px 13px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .date-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .slots-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+    .slot {
+      border: 1px solid var(--border);
+      background: var(--card);
+      padding: 10px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      text-align: left;
+    }
+    .slot-top { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+    .slot-sub { font-size: 10px; color: var(--muted); font-weight: 500; }
+    .slot.available:hover { border-color: var(--primary); }
+    .slot.selected { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-dark); }
+    .slot.booked { background: #f1f5f9; color: #94a3b8; border-style: dashed; cursor: not-allowed; }
+    .badge { font-size: 10px; padding: 2px 7px; border-radius: 999px; font-weight: 700; }
+    .slot.available .badge { background: var(--success-soft); color: var(--success); }
+    .slot.booked .badge { background: var(--danger-soft); color: var(--danger); }
+    .slot.selected .badge { background: var(--primary); color: #fff; }
+
+    .booking-sheet {
+      margin-top: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+    }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #334155; }
+    .field input, .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 14px;
+      background: var(--surface);
+    }
+    .btn-primary {
+      width: 100%;
+      border: none;
+      background: var(--primary);
+      color: #fff;
+      padding: 12px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .notify-box {
+      display: none;
+      margin-top: 12px;
+      background: var(--success-soft);
+      border: 1px solid #86efac;
+      color: #14532d;
+      border-radius: 18px;
+      padding: 13px;
+    }
+    .notify-box.show { display: block; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 8px;
+    }
+    .card-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .card-title { font-size: 13px; font-weight: 700; }
+    .card-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .btn-sm {
+      border: none;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .demo-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .btn-ghost {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 9px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .credits {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px dashed var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .bottom-nav {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 12px 16px 16px;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+    }
+    .nav-btn {
+      padding: 13px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+    }
+    .nav-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="header">
+      <div>
+        <div class="clinic-name">CareEase Clinic</div>
+        <div class="clinic-sub">Doctor: N/A • General Physician</div>
+      </div>
+      <span class="call-pill">Tel: N/A</span>
+    </div>
+
+    <div class="content">
+      <div id="tab-book">
+        <div id="reminderBanner" class="reminder-banner">
+          <div class="reminder-top">
+            <span>Morning appointment reminder</span>
+            <button class="dismiss-btn" type="button" onclick="dismissReminder()">Dismiss</button>
+          </div>
+          <div id="reminderText" class="reminder-sub"></div>
+        </div>
+
+        <div class="page-title">Book a visit</div>
+        <div class="page-sub">Doctor: N/A • Unlocks 2.5h after slot time • 8:00 AM alert</div>
+
+        <div class="section-label">Choose a date</div>
+        <div class="date-row" id="dateRow"></div>
+
+        <div class="section-label">Choose a time</div>
+        <div class="slots-grid" id="slotsGrid"></div>
+
+        <form class="booking-sheet" id="bookingForm">
+          <div class="field">
+            <label for="patientName">Patient Name</label>
+            <input id="patientName" type="text" placeholder="e.g. Hamza Tariq" required />
+          </div>
+          <div class="field">
+            <label for="patientPhone">Phone Number</label>
+            <input id="patientPhone" type="tel" placeholder="03XX-XXXXXXX" required />
+          </div>
+          <div class="field">
+            <label for="healthProblem">Health Problem / Symptoms</label>
+            <textarea id="healthProblem" rows="2" placeholder="e.g. Fever and body ache" required></textarea>
+          </div>
+          <button class="btn-primary" type="submit">Confirm & Log Doctor Alert</button>
+        </form>
+
+        <div id="notifyBox" class="notify-box">
+          <div style="font-weight:700;">Slot Locked & Doctor Alert Logged</div>
+          <div id="notifySummary" style="font-size:12px; margin-top:4px;"></div>
+          <div style="font-size:11px; margin-top:6px; opacity:0.85;">Direct WhatsApp/SMS dispatch disabled because Doctor Number is N/A.</div>
+        </div>
+
+        <div class="demo-bar">
+          <button class="btn-ghost" type="button" onclick="simulateToMorning(8)">Jump to 8:00 AM</button>
+          <button class="btn-ghost" type="button" onclick="simulateAdvance(2.5)">+2.5h Release</button>
+        </div>
+        <div class="demo-bar">
+          <button class="btn-ghost" type="button" onclick="resetDemo()">Reset Demo</button>
+          <button class="btn-ghost" type="button" onclick="requestNotifPermission()">Enable Alert</button>
+        </div>
+
+        <div class="section-label">Doctor Alert Log</div>
+        <div id="doctorLog"></div>
+
+        <div class="credits">
+          <strong>Credits:</strong> App concept by user • Prototype & slot-release logic by Gemini • Zero-external-asset build.
+        </div>
+      </div>
+
+      <div id="tab-reports" style="display:none;">
+        <div class="page-title">Health Reports</div>
+        <div class="page-sub">Doctor: N/A • Date-wise clinic lab reports</div>
+        <div class="card">
+          <div class="card-row">
+            <div>
+              <div class="card-title">Complete Blood Count (CBC)</div>
+              <div class="card-meta">20 Dec 2026 • Normal</div>
+            </div>
+            <button class="btn-sm" onclick="alert('CBC (20 Dec 2026): Hb 14.1 g/dL, WBC Normal.')">View</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-nav">
+      <button class="nav-btn active" data-tab="book">Book appointment</button>
+      <button class="nav-btn" data-tab="reports">Reports</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const DOCTOR_NAME = 'N/A';
+    const DOCTOR_PHONE = 'N/A';
+    const RELEASE_AFTER_HOURS = 2.5;
+    const MORNING_REMINDER_HOUR = 8;
+
+    const STORAGE_BOOKINGS = 'careease_fast_bookings_v1';
+    const STORAGE_OFFSET = 'careease_fast_offset_ms_v1';
+    const STORAGE_ALERTS = 'careease_fast_alerts_v1';
+
+    const times = ['9:00 AM', '9:30 AM', '10:30 AM', '11:00 AM', '2:00 PM', '4:30 PM'];
+    let dates = [];
+    let selectedDateIso = '';
+    let selectedSlot = null;
+
+    const dateRow = document.getElementById('dateRow');
+    const slotsGrid = document.getElementById('slotsGrid');
+    const reminderBanner = document.getElementById('reminderBanner');
+    const reminderText = document.getElementById('reminderText');
+    const doctorLog = document.getElementById('doctorLog');
+    const toast = document.getElementById('toast');
+    const tabBook = document.getElementById('tab-book');
+    const tabReports = document.getElementById('tab-reports');
+    const navButtons = Array.from(document.querySelectorAll('.nav-btn'));
+
+    function nowMs() {
+      return Date.now() + Number(localStorage.getItem(STORAGE_OFFSET) || 0);
+    }
+
+    function buildDates(refMs) {
+      const base = new Date(refMs);
+      return [0, 1, 2, 3].map(offset => {
+        const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
+        const label = offset === 0 ? 'Today' : offset === 1 ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        return { iso, label };
+      });
+    }
+
+    function parseSlotTimestamp(dateIso, timeStr) {
+      const [y, m, d] = dateIso.split('-').map(Number);
+      const [clock, mer] = timeStr.split(' ');
+      let [hh, mm] = clock.split(':').map(Number);
+      if (mer === 'PM' && hh !== 12) hh += 12;
+      if (mer === 'AM' && hh === 12) hh = 0;
+      return new Date(y, m - 1, d, hh, mm, 0, 0).getTime();
+    }
+
+    function getMorningReminderTimestamp(dateIso) {
+      const [y, m, d] = dateIso.split('-').map(Number);
+      return new Date(y, m - 1, d, MORNING_REMINDER_HOUR, 0, 0, 0).getTime();
+    }
+
+    function formatTimeLabel(ms) {
+      return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    function loadBookings() {
+      return JSON.parse(localStorage.getItem(STORAGE_BOOKINGS) || '[]');
+    }
+
+    function saveBookings(list) {
+      localStorage.setItem(STORAGE_BOOKINGS, JSON.stringify(list));
+    }
+
+    function getActiveBookings() {
+      const current = nowMs();
+      const all = loadBookings();
+      const active = all.filter(b => current < b.releaseAt);
+      if (active.length !== all.length) saveBookings(active);
+      return active;
+    }
+
+    function renderDates() {
+      const frag = document.createDocumentFragment();
+      dates.forEach(d => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'date-chip' + (d.iso === selectedDateIso ? ' active' : '');
+        btn.textContent = d.label;
+        btn.dataset.iso = d.iso;
+        frag.appendChild(btn);
+      });
+      dateRow.replaceChildren(frag);
+    }
+
+    function renderSlots(activeBookings) {
+      const bySlot = new Map(
+        activeBookings.filter(b => b.dateIso === selectedDateIso).map(b => [b.time, b])
+      );
+      const frag = document.createDocumentFragment();
+
+      times.forEach(t => {
+        const booking = bySlot.get(t) || null;
+        const booked = Boolean(booking);
+        const selected = !booked && selectedSlot === t;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = booked;
+        btn.dataset.time = t;
+        btn.className = 'slot ' + (booked ? 'booked' : selected ? 'selected' : 'available');
+        btn.innerHTML = `
+          <div class="slot-top">
+            <span>${t}</span>
+            <span class="badge">${booked ? 'Booked' : 'Available'}</span>
+          </div>
+          <div class="slot-sub">${booked ? `Free at ${formatTimeLabel(booking.releaseAt)}` : 'Tap to book'}</div>
+        `;
+        frag.appendChild(btn);
+      });
+
+      slotsGrid.replaceChildren(frag);
+    }
+
+    dateRow.addEventListener('click', (e) => {
+      const btn = e.target.closest('.date-chip');
+      if (!btn) return;
+      selectedDateIso = btn.dataset.iso;
+      selectedSlot = null;
+      renderDates();
+      renderSlots(getActiveBookings());
+    });
+
+    slotsGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('.slot:not(.booked)');
+      if (!btn) return;
+      selectedSlot = btn.dataset.time;
+      renderSlots(getActiveBookings());
+    });
+
+    function triggerMorningNotifications(activeBookings) {
+      const current = nowMs();
+      const dueMorning = activeBookings.filter(b => !b.morningNotified && current >= b.morningReminderAt && current < b.releaseAt);
+
+      if (dueMorning.length) {
+        const first = dueMorning[0];
+        reminderText.textContent = `Today at ${first.time} • Doctor: ${DOCTOR_NAME} — ${first.name} (${first.dateLabel})`;
+        reminderBanner.classList.add('show');
+
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification('Clinic Appointment Today', {
+            body: `${first.name}, appointment at ${first.time} (Doctor: ${DOCTOR_NAME}).`
+          });
+        }
+
+        const dueIds = new Set(dueMorning.map(d => d.id));
+        saveBookings(loadBookings().map(b => dueIds.has(b.id) ? { ...b, morningNotified: true } : b));
+      }
+    }
+
+    window.dismissReminder = () => reminderBanner.classList.remove('show');
+
+    window.requestNotifPermission = async () => {
+      if (!('Notification' in window)) return showToast('Notifications supported nahi hain.');
+      const res = await Notification.requestPermission();
+      showToast(res === 'granted' ? 'Morning alert enabled' : 'Permission denied');
+    };
+
+    function renderDoctorLog() {
+      const alerts = JSON.parse(localStorage.getItem(STORAGE_ALERTS) || '[]');
+      if (!alerts.length) {
+        doctorLog.innerHTML = '<div class="card"><div class="card-meta">No alerts logged yet.</div></div>';
+        return;
+      }
+      doctorLog.innerHTML = alerts.slice(0, 4).map(a => `
+        <div class="card">
+          <div class="card-title">${a.dateLabel} • ${a.time} (Doc: ${DOCTOR_NAME})</div>
+          <div class="card-meta">${a.name} (${a.phone}) — ${a.problem}</div>
+        </div>
+      `).join('');
+    }
+
+    window.simulateToMorning = (hour) => {
+      const target = new Date();
+      target.setDate(target.getDate() + 1);
+      target.setHours(hour, 0, 0, 0);
+      localStorage.setItem(STORAGE_OFFSET, String(target.getTime() - Date.now()));
+      syncDatesAndRender();
+      showToast(`Jumped to Tomorrow ${hour}:00 AM`);
+    };
+
+    window.simulateAdvance = (hours) => {
+      const prev = Number(localStorage.getItem(STORAGE_OFFSET) || 0);
+      localStorage.setItem(STORAGE_OFFSET, String(prev + hours * 60 * 60 * 1000));
+      syncDatesAndRender();
+      showToast(`Advanced +${hours}h`);
+    };
+
+    window.resetDemo = () => {
+      localStorage.removeItem(STORAGE_BOOKINGS);
+      localStorage.removeItem(STORAGE_OFFSET);
+      localStorage.removeItem(STORAGE_ALERTS);
+      selectedSlot = null;
+      reminderBanner.classList.remove('show');
+      document.getElementById('notifyBox').classList.remove('show');
+      syncDatesAndRender();
+      showToast('Demo reset');
+    };
+
+    navButtons.forEach(btn => {
+      btn.onclick = () => {
+        navButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const isBook = btn.dataset.tab === 'book';
+        tabBook.style.display = isBook ? 'block' : 'none';
+        tabReports.style.display = isBook ? 'none' : 'block';
+      };
+    });
+
+    document.getElementById('bookingForm').onsubmit = (e) => {
+      e.preventDefault();
+      if (!selectedSlot) return showToast('Pehle available slot select karein.');
+
+      const active = getActiveBookings();
+      if (active.some(b => b.dateIso === selectedDateIso && b.time === selectedSlot)) {
+        selectedSlot = null;
+        renderSlots(active);
+        return showToast('Yeh slot abhi booked hai.');
+      }
+
+      const name = document.getElementById('patientName').value.trim();
+      const phone = document.getElementById('patientPhone').value.trim();
+      const problem = document.getElementById('healthProblem').value.trim();
+      const dateObj = dates.find(d => d.iso === selectedDateIso) || dates[0];
+
+      const apptMs = parseSlotTimestamp(selectedDateIso, selectedSlot);
+      const releaseAt = apptMs + RELEASE_AFTER_HOURS * 60 * 60 * 1000;
+      const morningReminderAt = getMorningReminderTimestamp(selectedDateIso);
+
+      const record = {
+        id: `${selectedDateIso}_${selectedSlot}_${Date.now()}`,
+        dateIso: selectedDateIso,
+        dateLabel: dateObj.label,
+        time: selectedSlot,
+        doctor: DOCTOR_NAME,
+        doctorPhone: DOCTOR_PHONE,
+        apptMs,
+        releaseAt,
+        morningReminderAt,
+        morningNotified: false,
+        name,
+        phone,
+        problem
+      };
+
+      active.push(record);
+      saveBookings(active);
+
+      const alerts = JSON.parse(localStorage.getItem(STORAGE_ALERTS) || '[]');
+      alerts.unshift(record);
+      localStorage.setItem(STORAGE_ALERTS, JSON.stringify(alerts));
+
+      document.getElementById('notifySummary').textContent = `${name} — ${dateObj.label} at ${selectedSlot} (Unlocks at ${formatTimeLabel(releaseAt)}).`;
+      document.getElementById('notifyBox').classList.add('show');
+
+      selectedSlot = null;
+      e.target.reset();
+      renderAll();
+      showToast('Booked & morning alert scheduled');
+    };
+
+    function syncDatesAndRender() {
+      dates = buildDates(nowMs());
+      if (!dates.some(d => d.iso === selectedDateIso)) {
+        selectedDateIso = dates[1]?.iso || dates[0].iso;
+      }
+      renderAll();
+    }
+
+    function renderAll() {
+      const active = getActiveBookings();
+      renderDates();
+      renderSlots(active);
+      triggerMorningNotifications(active);
+      renderDoctorLog();
+    }
+
+    syncDatesAndRender();
+    setInterval(() => {
+      const active = getActiveBookings();
+      renderSlots(active);
+      triggerMorningNotifications(active);
+    }, 60000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "CareEase Clinic",
+  "short_name": "CareEase",
+  "start_url": "/Ahmed-2/",
+  "scope": "/Ahmed-2/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3774/3774299.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

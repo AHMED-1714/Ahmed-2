@@ -644,6 +644,165 @@
       renderSlots(active);
       triggerMorningNotifications(active);
     }, 60000);
+    <!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CareEase Clinic</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 24px auto; padding: 0 16px; background: #0f172a; color: #e2e8f0; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    input, select, button { padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; margin: 4px 0; }
+    button { cursor: pointer; background: #2563eb; border: none; font-weight: 600; }
+    button.approve { background: #16a34a; }
+    button.reject { background: #dc2626; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px; border-bottom: 1px solid #334155; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 12px; text-transform: uppercase; background: #334155; }
+  </style>
+</head>
+<body>
+  <h2>CareEase Clinic (Live Approvals)</h2>
+
+  <div class="card" id="authCard">
+    <h3>Login / Sign Up</h3>
+    <input id="email" type="email" placeholder="Email" />
+    <input id="password" type="password" placeholder="Password" />
+    <button onclick="signIn()">Login</button>
+    <button onclick="signUp()">Sign Up (Patient)</button>
+    <p id="authMsg"></p>
+  </div>
+
+  <div class="card" id="appCard" style="display:none;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <strong id="userEmail"></strong> — Role: <span id="userRole" class="badge">patient</span>
+      </div>
+      <button onclick="signOut()">Logout</button>
+    </div>
+
+    <div id="patientBox" style="margin-top:16px;">
+      <h3>Book Appointment (Needs Doctor Approval)</h3>
+      <input id="pName" placeholder="Patient Name" />
+      <input id="pPhone" placeholder="Phone" />
+      <input id="pProblem" placeholder="Problem / Symptoms" />
+      <input id="pDate" type="date" />
+      <select id="pSlot">
+        <option>08:00 AM</option>
+        <option>10:30 AM</option>
+        <option>02:00 PM</option>
+        <option>05:00 PM</option>
+      </select>
+      <button onclick="bookSlot()">Request Booking</button>
+      <p id="bookMsg"></p>
+    </div>
+
+    <div style="margin-top:20px;">
+      <h3 id="listTitle">Bookings</h3>
+      <div id="bookingsList"></div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://unkisjpxynbukesdrobm.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_gyIlRytuXzvaG-ZLCPveRA_fjyko0Va";
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let currentUser = null;
+    let currentRole = "patient";
+
+    async function signIn() {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      document.getElementById("authMsg").textContent = error ? error.message : "Logged in.";
+      await loadSession();
+    }
+
+    async function signUp() {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const { data, error } = await sb.auth.signUp({ email, password });
+      if (error) return (document.getElementById("authMsg").textContent = error.message);
+      if (data.user) {
+        await sb.from("profiles").upsert({ id: data.user.id, role: "patient" });
+      }
+      document.getElementById("authMsg").textContent = "Account created. Check email if confirmation is enabled, then login.";
+    }
+
+    async function signOut() {
+      await sb.auth.signOut();
+      location.reload();
+    }
+
+    async function loadSession() {
+      const { data } = await sb.auth.getUser();
+      currentUser = data.user;
+      if (!currentUser) return;
+
+      document.getElementById("authCard").style.display = "none";
+      document.getElementById("appCard").style.display = "block";
+      document.getElementById("userEmail").textContent = currentUser.email;
+
+      const { data: prof } = await sb.from("profiles").select("role").eq("id", currentUser.id).single();
+      currentRole = prof?.role === "doctor" ? "doctor" : "patient";
+      document.getElementById("userRole").textContent = currentRole;
+      document.getElementById("listTitle").textContent = currentRole === "doctor" ? "Doctor Approval Queue" : "My Bookings";
+
+      await loadBookings();
+    }
+
+    async function bookSlot() {
+      const payload = {
+        patient_id: currentUser.id,
+        patient_name: document.getElementById("pName").value.trim(),
+        patient_phone: document.getElementById("pPhone").value.trim(),
+        problem: document.getElementById("pProblem").value.trim(),
+        date_iso: document.getElementById("pDate").value,
+        slot_time: document.getElementById("pSlot").value,
+        status: "pending"
+      };
+      const { error } = await sb.from("bookings").insert(payload);
+      document.getElementById("bookMsg").textContent = error
+        ? (error.message.includes("duplicate") ? "Yeh slot pehle se pending/approved hai." : error.message)
+        : "Booking sent! Waiting for doctor approval.";
+      await loadBookings();
+    }
+
+    async function setStatus(id, status) {
+      const { error } = await sb.from("bookings").update({ status }).eq("id", id);
+      if (error) alert(error.message);
+      await loadBookings();
+    }
+
+    async function loadBookings() {
+      const { data, error } = await sb.from("bookings").select("*").order("created_at", { ascending: false });
+      const box = document.getElementById("bookingsList");
+      if (error) return (box.innerHTML = error.message);
+      if (!data.length) return (box.innerHTML = "<p>No bookings yet.</p>");
+
+      box.innerHTML = data.map(b => `
+        <div class="row">
+          <div>
+            <strong>${b.patient_name}</strong> (${b.date_iso} • ${b.slot_time})<br/>
+            <small>${b.problem} • ${b.patient_phone}</small>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <span class="badge">${b.status}</span>
+            ${currentRole === "doctor" && b.status === "pending" ? `
+              <button class="approve" onclick="setStatus('${b.id}','approved')">Approve</button>
+              <button class="reject" onclick="setStatus('${b.id}','rejected')">Reject</button>
+            ` : ""}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    loadSession();
+  </script>
+</body>
+</html>
   </script>
 </body>
 </html>
